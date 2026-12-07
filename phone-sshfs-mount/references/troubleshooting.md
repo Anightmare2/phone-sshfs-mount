@@ -103,7 +103,7 @@ cat /data/data/com.termux/files/usr/etc/ssh/ssh_host_ed25519_key.pub
 
 ### 1.8 ★ `-HostIP` 不生效：照样扫全网段，还顺手挂了别的设备
 
-**症状**：明明写了 `mount -HostIP 192.168.1.101`，输出却是
+**症状**：明明写了 `mount -HostIP 192.168.1.2`，输出却是
 「探测 253 个地址」，而且把局域网里**另一台**手机也挂上了。
 
 **根因**：`Get-ScanTargets` 的实现是
@@ -476,7 +476,7 @@ foreach ($entry in $entries) {
 把任务注册到 Android JobScheduler。没装 api 时，这个 CLI 会等一个永远不会
 到来的 IPC 响应 —— **不是报错退出，是永久阻塞**。
 
-实测：小米9 lite（192.168.1.101）上 `pm list packages | grep termux.api`
+实测：小米9 lite（192.168.1.2）上 `pm list packages | grep termux.api`
 返回 0（未安装），`termux-job-scheduler --pending` 直接挂死；
 your-phone-model 上装了 api，同一命令正常返回。
 
@@ -513,7 +513,7 @@ Termux 里有 coreutils，`timeout` 可用（`/data/data/com.termux/files/usr/bi
 ```bash
 netstat -ano | grep 8022
 ```
-看到 `192.168.1.105:55548 → 192.168.1.101:8022 ESTABLISHED`，
+看到 `192.168.1.3:55548 → 192.168.1.2:8022 ESTABLISHED`，
 其中 `.6` 是电脑、`12` 是手机 IP —— 走的是局域网，不是 USB。
 
 **拔线后仍可能失联的三个场景**：
@@ -822,7 +822,7 @@ key 上，管理页留下一个从未真正连上过的空壳节点。
 ```bash
 -e TS_AUTH_ONCE=true
 -e TS_BOOT_TIMEOUT=168h     # 7 天；PHONEMOUNT_BOOT_TIMEOUT 可覆盖，别用 30m
--e TS_USERSPACE=1           # 官方默认；飞牛 OVS 上内核 TUN 转发全线不通，见 9.3
+-e TS_USERSPACE=1           # 官方默认；NAS OVS 上内核 TUN 转发全线不通，见 9.3
 ```
 
 授权成功后 `tailscale up` 立即返回，不会真等 7 天；此后状态卷写入登录态，
@@ -850,16 +850,16 @@ key 上，管理页留下一个从未真正连上过的空壳节点。
 3. 授权链接、管理页、Surface 客户端必须是**同一个 Tailscale 账号**；
    用不同身份提供商（Microsoft / Google / GitHub）会落进不同 tailnet。
 
-**账号/路由都对了仍不通**：`docker logs` 看是否 DERP 中继；飞牛上跑
+**账号/路由都对了仍不通**：`docker logs` 看是否 DERP 中继；NAS上跑
 `bash ~/phonemount/verify_tailscale.sh` 看三台手机端口是否 OPEN。
-⚠️ **不要用 `ping 192.168.1.100` 判断隧道是否通** —— 人在家时 ping 通很可能
+⚠️ **不要用 `ping 192.168.1.1` 判断隧道是否通** —— 人在家时 ping 通很可能
 只是本地 Wi-Fi 直连。硬判据见 9.3。
 
-### 9.3 ★ 授权和路由都对，但 192.168.1.x 全部超时：内核 TUN 在飞牛 OVS 上转发不了
+### 9.3 ★ 授权和路由都对，但 192.168.1.x 全部超时：内核 TUN 在NAS OVS 上转发不了
 
 **症状**：`BackendState: Running`、本机 peer `AllowedIPs` 含 `192.168.1.0/24`、
 `tailscale ping` 成功、`100.64.0.3:51234` 能 SSH，但
-`192.168.1.100/.4/.12/.19` 的 51234 / 8022 / 9922 **全部超时**。
+`192.168.1.1/.4/.12/.19` 的 51234 / 8022 / 9922 **全部超时**。
 Windows 路由表里 Tailscale 那条 `192.168.1.0/24` metric 5 压过本地 286。
 
 **诊断链（2026-11-12 实测计数）**：
@@ -870,28 +870,28 @@ Windows 路由表里 Tailscale 那条 `192.168.1.0/24` metric 5 压过本地 286
    包以 `100.64.0.2` 这个 Tailscale 源地址发给手机，手机回包找不到路 → 超时。
 3. 手工补 `iptables -t nat -A POSTROUTING -s 100.64.0.0/10
    -d 192.168.1.0/24 -j MASQUERADE` **仍不命中**（规则计数 0）。
-4. `ip route get 192.168.1.107 from 100.64.0.2` → `Network is unreachable`。
+4. `ip route get 192.168.1.5 from 100.64.0.2` → `Network is unreachable`。
 5. 根子上的限制：`net.ipv4.conf.all.src_valid_mark=0`，而容器内
-   `/proc/sys` **只读**，tailscaled 改不了；飞牛是 OVS + nftables 混合环境。
+   `/proc/sys` **只读**，tailscaled 改不了；NAS是 OVS + nftables 混合环境。
 
 **根因**：`TS_USERSPACE=0`（内核 TUN）做 subnet router 依赖「策略路由 +
-src_valid_mark + ts-postrouting SNAT」三件套，飞牛这套宿主机给不了。
+src_valid_mark + ts-postrouting SNAT」三件套，NAS这套宿主机给不了。
 
 **解法**：改回官方默认 `TS_USERSPACE=1`（userspace-networking），让
 tailscaled 用自己的 netstack **代拨**局域网 TCP，整条内核转发链直接绕过去。
 `start_tailscale_subnet.sh` 已默认 1；`PHONEMOUNT_USERSPACE=0` 只留给别的
 宿主机。重建后 `ip -brief addr` 里**没有 tailscale0 接口是正常的**，别据此判失败。
 
-**验证判据（决定性，别用 ping）**：在飞牛上
+**验证判据（决定性，别用 ping）**：在NAS上
 `ss -tan | grep -E ':8022|:9922'`。若看到
 
 ```
-192.168.1.100:35558 -> 192.168.1.107:8022    ESTAB
-192.168.1.100:43188 -> 192.168.1.101:8022  ESTAB
-192.168.1.100:34894 -> 192.168.1.110:9922  ESTAB
+192.168.1.1:35558 -> 192.168.1.5:8022    ESTAB
+192.168.1.1:43188 -> 192.168.1.2:8022  ESTAB
+192.168.1.1:34894 -> 192.168.1.7:9922  ESTAB
 ```
 
-源地址是 **NAS 自己（192.168.1.100）** 而不是 Surface 的 `192.168.1.109`，
+源地址是 **NAS 自己（192.168.1.1）** 而不是 Surface 的 `192.168.1.6`，
 才证明流量真的进了 WireGuard 隧道、由 netstack 代拨成功。
 2026-11-12 09:25 实测三台均 ESTAB，X:/Y:/Z: 中文写读正常。
 日志里偶见 `netstack: ... packet was not handled`、
@@ -941,7 +941,7 @@ Podroid 已从 `.7` 漂到 `.19` 一次。**但这不影响外地使用** ——
 
 **实测（09:37）**：正常远程 10.6 s 挂 3 台；把 `fp-f050...` 的 host 故意改成
 `192.168.1.111` → `按登记 IP 只找到 2/3 台，自动扫描家里网段` →
-`IP 已变化：your-phone-model  192.168.1.111 -> 192.168.1.107（更新登记表）` →
+`IP 已变化：your-phone-model  192.168.1.111 -> 192.168.1.5（更新登记表）` →
 3 台挂上，总 16.2 s。测试后已恢复备份、回到在家模式，X:/Y:/Z: 全程未断。
 
 **可选加固（可以不做）**：Android 在该 Wi-Fi「高级 → IP 设置 → 静态」手动填
@@ -982,7 +982,7 @@ if ($t.Wait(8000) -and $c.Connected) { 'CONNECTED' } else { 'FAIL/TIMEOUT' }
 或直接 SSH / `Test-NetConnection`。
 
 **坑 3 · 换网络后旧 rclone 会话必死，幂等判断却「保持」**
-本机 IP 从 `192.168.1.109` 变成 `192.168.100.103` → 旧 SFTP 长连接源地址失效；
+本机 IP 从 `192.168.1.6` 变成 `192.168.100.103` → 旧 SFTP 长连接源地址失效；
 「进程在 + 可写（缓存）」让 `Mount-Device` 判成「已连接，保持」，
 结果文件显示 3 台成功、实际全是僵尸盘。**已修（2026-11-12）**：
 `Invoke-Mount` 记录 `C:\ProgramData\PhoneMount\last_local_ip.txt`，
@@ -1004,8 +1004,8 @@ IP 变化即 `$Script:ForceRemount=$true`，`Mount-Device` 跳过幂等保持；
 
 ### 9.7 ★ 真跨网验证通过：IPv6 直连是成败分水岭（2026-11-12 10:21）
 
-**环境**：Surface 连 `iPhone 17` 蜂窝热点，`172.20.10.8` / 网关
-`172.20.10.1`（不撞家里 `192.168.1.0/24`）；家里仍是移动宽带 + 飞牛 NAS。
+**环境**：Surface 连 `iPhone 17` 蜂窝热点，`172.16.10.8` / 网关
+`172.16.10.1`（不撞家里 `192.168.1.0/24`）；家里仍是移动宽带 + NAS NAS。
 
 **五条硬判据全过**：
 
@@ -1018,7 +1018,7 @@ IP 变化即 `$Script:ForceRemount=$true`，`Mount-Device` 跳过幂等保持；
    `HOTSPOT_OK_X/Y/Z_10:21:30`；rclone 日志 `Copied (new)` +
    `upload succeeded try #1`（10:21:36/37）。删除后手机侧 `REMOVED_ON_PHONE`；
 5. `Get-NetTCPConnection` 三条
-   `100.64.0.2:* → 192.168.1.107:8022 / .12:8022 / .19:9922` Established。
+   `100.64.0.2:* → 192.168.1.5:8022 / .12:8022 / .19:9922` Established。
 
 X:/Y:/Z: 三盘保持，3 个 rclone 进程。
 
@@ -1031,7 +1031,7 @@ RTT 21 ms 且会话稳定。**判断网络好坏看 `tailscale status` 那行的
 容易被误读成「正在走中继」。
 
 **换网自愈代码实测生效**：`last_local_ip.txt` 基准
-`192.168.1.109 → 172.20.10.8` 触发 `$Script:ForceRemount`，
+`192.168.1.6 → 172.16.10.8` 触发 `$Script:ForceRemount`，
 三个 rclone 在 10:19:13/15/17 重建，结果文件 10:19:20 显示
 「扫描到 3 台，成功 3 台 / 外地模式」，挂回提示也已正确指向远程入口。
 9.6 修的三处（VFS 缓存假象、BeginConnect 假阳性、换网僵尸盘）
@@ -1040,7 +1040,7 @@ RTT 21 ms 且会话稳定。**判断网络好坏看 `tailscale status` 那行的
 **空闲时 socket 归零不是掉线（10:25 复验）**：10:23 查
 `Get-NetTCPConnection` 曾显示到手机的 ESTABLISHED 为 0，但 `tailscale ping`
 仍有 pong；随即写探针，立刻出现
-`100.64.0.2:53041 → 192.168.1.107:8022 Established`，等 9 s 手机侧
+`100.64.0.2:53041 → 192.168.1.5:8022 Established`，等 9 s 手机侧
 `cat` 读回内容、日志 `upload succeeded`。rclone 的 SFTP 长连接空闲被回收后
 按需重建，**不要用「socket 数 = 0」单独判断链路已死**；9.6 那次零 socket
 之所以是坏消息，是因为同时伴随 `tailscale ping no reply` + 上传卡住。
@@ -1150,14 +1150,14 @@ dropbear（Alpine VM）首包慢，在线的 `.11` 被漏判成离线
 **硬判据全部通过**：
 - `/24` 路由两条，Tailscale 那条 `NextHop=100.100.100.100 / metric 0`
   优先于本地 WLAN（`metric 256`）；
-- 3 条 rclone 会话源地址 `100.64.0.2 → 192.168.1.106/.9/.11`；
+- 3 条 rclone 会话源地址 `100.64.0.2 → 192.168.1.4/.9/.11`；
 - W: 写 `PM_TS_*.txt` 等 15 s，手机侧 `cat` 读回 `TUNNEL_OK_*` 一致，
   删除后 10 s 同步消失。**新机 W: 经隧道读写证实可用。**
 
 **又暴露两个 bug（已修）**：
 1. **手工 `-RemoteMode` 不写 `last_network_mode.txt`**：只有 `-AutoMode`
    写。手工切 Remote 后再点自动入口，`Resolve-AutoNetworkMode` 读到
-   `prev=Home` 判「没变化」→ 保留隧道会话（盘还挂 100.x、绕道飞牛）。
+   `prev=Home` 判「没变化」→ 保留隧道会话（盘还挂 100.x、绕道NAS）。
    修复：`Invoke-Mount` 里手工 Remote 分支也写模式文件 `Remote`。
    **恢复现场时务必确认会话源地址回到本地 IP**，不能只看「挂上了」。
 2. **两台 Podroid 卷名撞车**：卷名取机型名 `Podroid-Alpine3.24.2`，
@@ -1165,6 +1165,6 @@ dropbear（Alpine VM）首包慢，在线的 `.11` 被漏判成离线
    `Cannot create WinFsp-FUSE file system (Status=80070050)`（=文件已存在）。
    修复：卷名追加设备 ID 尾 4 位（总长 ≤28），`Podroid-Alpine3.24.2-472` /
    `…-a2c8` 互不冲突。修复后 `mount -AutoMode` 四台全挂成功
-   （X/Y/Z/W），四条会话源地址均 `192.168.1.101`、4 个 rclone 进程、
+   （X/Y/Z/W），四条会话源地址均 `192.168.1.2`、4 个 rclone 进程、
    RouteAll=false。
 

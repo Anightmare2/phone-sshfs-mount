@@ -49,7 +49,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\PhoneMount.ps1 scan
 
 **提交前自查**，PR 里出现以下内容会被要求整改：
 
-- 真实内网 IP（请用 `192.168.1.100` 这类示例地址）
+- 真实内网 IP（请用 `192.168.1.1` 这类示例地址）
 - 真实 SSH 主机密钥 / 指纹（`SHA256:...`）
 - 真实 Termux 用户名（`u0_a` + 数字）
 - 个人路径（`C:\Users\你的用户名\...`）

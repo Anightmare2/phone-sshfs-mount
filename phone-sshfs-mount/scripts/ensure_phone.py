@@ -16,7 +16,7 @@ ensure_phone.py - 确保手机侧 sshd 活着且处于正确的 SELinux 上下�
 
 用法:
   python ensure_phone.py --all
-  python ensure_phone.py --host 192.168.1.101
+  python ensure_phone.py --host 192.168.1.2
   python ensure_phone.py --all --dry-run
 """
 from __future__ import annotations

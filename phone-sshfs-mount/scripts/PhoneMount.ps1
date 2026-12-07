@@ -1500,7 +1500,7 @@ function Invoke-Scan {
 #  自动网络判定（-AutoMode，2026-11-12）
 #
 #  目标：用户只双击一次，脚本自己判断「在家 / 外地」。
-#    在家 -> 关掉 Tailscale 子网路由，走本地直连（不依赖飞牛容器）；
+#    在家 -> 关掉 Tailscale 子网路由，走本地直连（不依赖NAS容器）；
 #    外地 -> 自动确保 Tailscale 服务/登录/连接，再打开子网路由。
 #
 #  判据不靠 SSID 白名单（换路由器 / 多 AP 就失效），而是：
@@ -1711,7 +1711,7 @@ function Ensure-TailscaleReady {
         return [pscustomobject]@{ Ok = $false; Recovered = $recovered; Notes = $notes.ToArray() }
     }
     if (-not $set.RouteOk) {
-        $notes.Add('已开 --accept-routes，但 /24 路由未指向 Tailscale（飞牛 subnet router 可能不在线）')
+        $notes.Add('已开 --accept-routes，但 /24 路由未指向 Tailscale（NAS subnet router 可能不在线）')
         return [pscustomobject]@{ Ok = $false; Recovered = $recovered; Notes = $notes.ToArray() }
     }
     $notes.Add('子网路由已指向 Tailscale')
@@ -1721,7 +1721,7 @@ function Ensure-TailscaleReady {
     $reach = @(Get-LocalProbeResult -Endpoints $eps -TimeoutMs 1500)
     $notes.Add("经隧道探到 $($reach.Count)/$($eps.Count) 台手机 SSH 端口")
     if ($reach.Count -eq 0) {
-        $notes.Add('隧道已开但手机不可达：检查飞牛、subnet router 容器与三台手机是否在线')
+        $notes.Add('隧道已开但手机不可达：检查NAS、subnet router 容器与三台手机是否在线')
     }
     return [pscustomobject]@{ Ok = ($reach.Count -gt 0); Recovered = $recovered; Notes = $notes.ToArray() }
 }
@@ -1806,7 +1806,7 @@ function Set-TailscaleRoutes {
       Tailscale subnet router 只有在 Windows 客户端「接受子网路由」开启时，
       才会把 192.168.1.x 塞进 WireGuard 隧道。该开关是持久化的，两个场景
       要求相反：
-        · 在家开着 -> 本地 192.168.1.0/24 也绕道飞牛容器（路由 metric 5
+        · 在家开着 -> 本地 192.168.1.0/24 也绕道NAS容器（路由 metric 5
           压过本地 286），容器一挂，家里连 NAS 和手机都会全断
           （2026-11-12 内核 TUN 模式实测发生过一次）。
         · 外地没开 -> 流量走酒店本地 Wi-Fi，永远到不了家里的手机。
@@ -1838,9 +1838,9 @@ function Set-TailscaleRoutes {
 
     if ($ok) {
         if ($RemoteMode) {
-            $Script:RouteNote = '外地模式：已开启 Tailscale 子网路由（经飞牛隧道访问家中手机）'
+            $Script:RouteNote = '外地模式：已开启 Tailscale 子网路由（经NAS隧道访问家中手机）'
         } else {
-            $Script:RouteNote = '在家模式：已关闭 Tailscale 子网路由（本地直连，不依赖飞牛容器）'
+            $Script:RouteNote = '在家模式：已关闭 Tailscale 子网路由（本地直连，不依赖NAS容器）'
         }
         Write-Ok $Script:RouteNote
     } else {
@@ -1979,7 +1979,7 @@ function Invoke-Mount {
         # ★ 手工 -RemoteMode 也要写模式文件（2026-11-22 隧道验证踩坑）：
         #   模式文件此前只有 -AutoMode 写。若用户/诊断手工切到 Remote 后
         #   再点自动入口，Resolve-AutoNetworkMode 读到的 prev 仍是 Home，
-        #   会判「模式没变」而保留隧道会话（盘还挂在 100.x 上、绕道飞牛）。
+        #   会判「模式没变」而保留隧道会话（盘还挂在 100.x 上、绕道NAS）。
         #   这里补写 Remote，确保下次自动判定 Home 时识别变化并强制重挂。
         if (-not $Script:AutoHandled) {
             $mf = Join-Path $Paths.Dir 'last_network_mode.txt'

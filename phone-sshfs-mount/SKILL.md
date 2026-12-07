@@ -90,7 +90,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\PhoneMount.ps1 mount
 **已知 IP 时直接挂那台（更快，不用扫全网段）**：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\PhoneMount.ps1 mount -HostIP 192.168.1.101
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\PhoneMount.ps1 mount -HostIP 192.168.1.2
 ```
 
 `-HostIP` 只探这一个地址，且**只挂这一台**（不带 `-All` 时不会误挂其他设备）。
@@ -148,7 +148,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install_shell_menu.p
 Tailscale subnet router，宣告 `192.168.1.0/24`，外地 Surface 装客户端登录
 同一账号。这样 `rclone.conf` / `devices.json` / 盘符 / 右键菜单**全部不用改**。
 
-本机已具备的条件（2026-11-12 实测）：飞牛 NAS `192.168.1.100` = Debian 12 +
+本机已具备的条件（2026-11-12 实测）：NAS NAS `192.168.1.1` = Debian 12 +
 docker 28.5.2（当前用户在 docker 组，**不需要 sudo 密码**）+ `ip_forward=1` +
 `/dev/net/tun` 存在；镜像用 `ghcr.nju.edu.cn/tailscale/tailscale:latest`
 （Docker Hub 拉不动，这个源实测可用，v1.104.4）。干跑验证过容器能创建 TUN、
@@ -163,14 +163,14 @@ docker 28.5.2（当前用户在 docker 组，**不需要 sudo 密码**）+ `ip_f
   宣告路由、三台手机端口。
 - `远程挂载_部署清单_20261112.md` —— 完成态、光猫白名单警示、IP 自愈说明、排错、回滚。
 
-两个脚本已同步到飞牛 `~/phonemount/`（LF 换行 + `bash -n` 校验通过）。
+两个脚本已同步到NAS `~/phonemount/`（LF 换行 + `bash -n` 校验通过）。
 
 **2026-11-12 09:25 端到端打通（最终态）**：授权成功、`192.168.1.0/24`
 已批准、`TS_USERSPACE=1`、`RestartCount=0`、状态卷 `tailscaled.state`
 2450 B（登录态已持久化，以后重建容器不必再授权）；本机 peer
 `AllowedIPs` 含 `192.168.1.0/24`。**判据不是 ping**（在家 ping 通可能只是
-本地 Wi-Fi）：在飞牛上 `ss -tan | grep -E ':8022|:9922'` 必须看到源地址是
-**192.168.1.100** 的 ESTAB，才证明流量真的经隧道由 netstack 代拨出去。
+本地 Wi-Fi）：在NAS上 `ss -tan | grep -E ':8022|:9922'` 必须看到源地址是
+**192.168.1.1** 的 ESTAB，才证明流量真的经隧道由 netstack 代拨出去。
 详见 `references/troubleshooting.md` 9.3。
 
 > **★ 认证必读（2026-11-12 实测修掉）**：官方镜像 `TS_AUTH_ONCE` 默认 false
@@ -182,7 +182,7 @@ docker 28.5.2（当前用户在 docker 组，**不需要 sudo 密码**）+ `ip_f
 > 表现为「管理页已创建节点，容器却仍 NeedsLogin」（08:27 重启 / 08:53 授权
 > 的实测事故）；168h 让 authURL 与 node key 在授权前始终不变，授权成功后
 > `tailscale up` 立即返回、不会真等 7 天。
-> **`TS_USERSPACE` 必须是 1**：早期改 0 用内核 TUN，在飞牛 OVS 上子网转发
+> **`TS_USERSPACE` 必须是 1**：早期改 0 用内核 TUN，在NAS OVS 上子网转发
 > 全线不通（详见 9.3），已回退。
 > 判据是 `RestartCount=0` + 链接长期不变 + 授权后 `BackendState: Running`。
 > 详见 `references/troubleshooting.md` 第 9.1 / 9.3 节。
@@ -229,7 +229,7 @@ docker 28.5.2（当前用户在 docker 组，**不需要 sudo 密码**）+ `ip_f
    ★ 2026-11-22 补：手工 `-RemoteMode` 现在也写 `last_network_mode.txt`，
    否则手工切到 Remote 后再点自动入口会误判「模式没变」而保留隧道会话。
 7. ✅ **真跨网验证已通过（2026-11-12 10:21）**：Surface 连 `iPhone 17`
-   蜂窝热点（`172.20.10.8`），IPv6 P2P 直连 21 ms；五条硬判据全过——
+   蜂窝热点（`172.16.10.8`），IPv6 P2P 直连 21 ms；五条硬判据全过——
    /24 路由指向 Tailscale 接口、`tailscale ping` 有 pong、SSH 到
    `100.64.0.3:51234` 成功、三盘写文件等 12 s 后从手机侧 `cat` 读回且
    rclone 日志 `upload succeeded`、三条 rclone ESTABLISHED 会话，删除也同步。
@@ -255,7 +255,7 @@ docker 28.5.2（当前用户在 docker 组，**不需要 sudo 密码**）+ `ip_f
    `≥2 台可达 → 在家`；`1 台 + 本机 IP 与网关都在家网段 → 在家`；
    `1 台但不在家网段 → 外地（保守）`；`0 台 → 外地`。
    本机网段只作弱辅助，因为外地热点常复用 `192.168.1.0/24`。
-5. 在家：`--accept-routes=false`，本地直连扫描，不依赖飞牛容器。
+5. 在家：`--accept-routes=false`，本地直连扫描，不依赖NAS容器。
    外地：`Ensure-TailscaleReady` 逐级确认 —— 服务未运行则 `Start-Service`、
    已登出则打开托盘界面提示用户完成一次认证（**这一步脚本无法代替登录**）、
    `WantRunning=false` 则 `tailscale up`（无参数，不改其它设置）、
@@ -267,7 +267,7 @@ docker 28.5.2（当前用户在 docker 组，**不需要 sudo 密码**）+ `ip_f
 **边界，别误解**：在家时脚本只是让流量**不走隧道**（关子网路由），
 并不会停用/卸载 Tailscale 服务 —— 服务是 `Automatic`，留着无害，
 也不影响以后出门自动连接。外地能否连上仍取决于
-「飞牛开机 + subnet router 容器在跑 + 三台手机在线 + Tailscale 保持登录」；
+「NAS开机 + subnet router 容器在跑 + 三台手机在线 + Tailscale 保持登录」；
 节点密钥默认 180 天过期，到期需交互式重新认证。
 
 **数据边界**：控制平面在第三方但只管密钥分发与打洞，**不接触数据**；数据平面
@@ -421,7 +421,7 @@ port=8022
 
 验证方式（可自行复核）：
 - `netstat -ano | findstr 8022` 可见 rclone 的 TCP 连接是
-  `192.168.1.105:55548 → 192.168.1.101:8022`，即**局域网 IP**，不经 USB。
+  `192.168.1.3:55548 → 192.168.1.2:8022`，即**局域网 IP**，不经 USB。
 - 拔掉 USB 后 ADB 设备列表为空，但 SSH 登录、盘符枚举、
   文件读写全部照常。
 

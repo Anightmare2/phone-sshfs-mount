@@ -17,7 +17,7 @@ restore_device.py —— 从备份的 host key 恢复设备登记（不联网、
 用法
 ----
     python restore_device.py --hostkey <hostkey文件> --model "your-phone-model" \
-                             --user u0_aXXX --host 192.168.1.107 --drive "X:"
+                             --user u0_aXXX --host 192.168.1.5 --drive "X:"
 
     # 只看会恢复成什么，不写入
     python restore_device.py --hostkey <文件> --model "your-phone-model" --dry-run
