@@ -36,3 +36,6 @@ venv/
 # 编辑器
 .vscode/
 .idea/
+COMMIT_MSG.txt
+
+# 发布用临时提交信息文件
