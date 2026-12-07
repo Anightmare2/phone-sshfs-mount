@@ -39,3 +39,4 @@ venv/
 COMMIT_MSG.txt
 
 # 发布用临时提交信息文件
+发布操作说明.md
