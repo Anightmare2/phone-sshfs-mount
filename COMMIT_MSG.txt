@@ -1,0 +1,20 @@
+feat: 手机存储挂载为 Windows 盘符技能开源
+
+将 Android 手机（Termux + SSH）通过 rclone + WinFsp 挂载为 Windows 本地磁盘盘符，
+支持多台手机并行、在家直连/外地组网自动切换。
+
+内容构成：
+- SKILL.md：WorkBuddy 技能定义与完整架构说明
+- scripts/：主程序 PhoneMount.ps1（doctor/setup/scan/mount/unmount/status）
+  及手机端部署、保活、登记恢复、安装脚本
+- references/：踩坑全集（1170 行）——本文档最大价值所在，
+  覆盖 WinFsp 网络盘形态、rclone 参数约束、Termux 存储权限、
+  国产 ROM 保活、PowerShell 编码等实战问题
+- README.md：安装使用说明与关键坑摘要
+- CONTRIBUTING.md：贡献规范，含隐私自查清单
+
+发布前已完成：
+- 脱敏（真实内网 IP / Termux 用户名 / 主机指纹 / 个人路径全部替换为示例）
+- 语法验证（PowerShell / Python / Shell）
+- 功能验证（doctor、scan 均实机跑通，正确识别设备并分配盘符）
+- 安装脚本三种路径验证（全新安装 / 幂等重装 / Force 覆盖）

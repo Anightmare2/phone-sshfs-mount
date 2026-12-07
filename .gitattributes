@@ -1,0 +1,25 @@
+# 默认按文本处理，检出时统一为 LF，提交时保持原样
+* text=auto
+
+# Shell 脚本必须是 LF —— CRLF 会导致 Linux/macOS 上 "bad interpreter: /bin/sh^M"
+*.sh text eol=lf
+
+# 批处理/VBS 用 CRLF（Windows 侧更稳）
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.vbs text eol=crlf
+
+# PowerShell 脚本用 CRLF（Windows PowerShell 5.1 兼容最佳）
+*.ps1 text eol=crlf
+
+# 文档 UTF-8
+*.md text eol=lf
+*.txt text eol=lf
+LICENSE text eol=lf
+
+# 二进制
+*.png binary
+*.jpg binary
+*.ico binary
+*.exe binary
+*.pyc binary

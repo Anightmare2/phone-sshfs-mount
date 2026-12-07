@@ -1,0 +1,38 @@
+# 运行时数据（绝不入库）
+devices.json
+filebrowser.db
+*.db
+keys/
+id_rsa
+id_ed25519
+id_ed25519.pub
+*.pem
+*.key
+rclone.conf
+
+# 日志与临时文件
+*.log
+*.out
+*.tmp
+*.bak
+*.orig
+
+# 屏幕截图/录屏（可能含个人内容）
+_screen.png
+*.png
+!assets/*.png
+
+# 桌面/下载等本地路径引用
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 编辑器
+.vscode/
+.idea/
